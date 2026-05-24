@@ -233,6 +233,50 @@
     0% { box-shadow: 0 0 0 0 rgba(74, 222, 128, 0.5); opacity: 1; }
     100% { box-shadow: 0 0 0 40px rgba(74, 222, 128, 0); opacity: 0; }
   }
+  .accuracy-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    background: var(--bg-soft);
+    border: 1px solid var(--ring);
+    color: var(--muted);
+  }
+  .accuracy-pill .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--muted);
+  }
+  .accuracy-pill.good { color: var(--good); border-color: rgba(74,222,128,0.3); }
+  .accuracy-pill.good .dot { background: var(--good); box-shadow: 0 0 6px var(--good); }
+  .accuracy-pill.ok { color: var(--accent); border-color: rgba(212,175,55,0.3); }
+  .accuracy-pill.ok .dot { background: var(--accent); }
+  .accuracy-pill.poor { color: #ff8a8a; border-color: rgba(255,107,107,0.4); }
+  .accuracy-pill.poor .dot { background: #ff6b6b; box-shadow: 0 0 6px #ff6b6b; }
+  .tip-banner {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    right: 12px;
+    background: rgba(255, 107, 107, 0.12);
+    border: 1px solid rgba(255, 107, 107, 0.35);
+    color: #ffb3b3;
+    border-radius: 10px;
+    padding: 8px 12px;
+    font-size: 12px;
+    text-align: center;
+    line-height: 1.4;
+    z-index: 5;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s;
+  }
+  .tip-banner.show { opacity: 1; }
 </style>
 </head>
 <body>
@@ -248,7 +292,9 @@
   <div class="header">
     <h1>Qibla</h1>
     <div class="sub" id="locName">Locating…</div>
+    <div class="accuracy-pill" id="accPill"><span class="dot"></span><span id="accText">Compass: —</span></div>
   </div>
+  <div class="tip-banner" id="tipBanner"></div>
 
   <div class="compass-wrap">
     <div class="compass">
@@ -294,8 +340,8 @@
 </div>
 
 <script>
-  const KAABA_LAT = 21.4225;
-  const KAABA_LNG = 39.8262;
+  const KAABA_LAT = 21.422487;
+  const KAABA_LNG = 39.826206;
 
   const ringEl = document.getElementById('ring');
   const arrowEl = document.getElementById('arrow');
@@ -309,11 +355,18 @@
   const overlay = document.getElementById('startOverlay');
   const startBtn = document.getElementById('startBtn');
   const startError = document.getElementById('startError');
+  const accPill = document.getElementById('accPill');
+  const accText = document.getElementById('accText');
+  const tipBanner = document.getElementById('tipBanner');
 
   let userLat = null, userLng = null, qiblaBearing = null;
   let currentHeading = 0;
+  let currentAccuracy = null;
+  let currentBeta = null;
   let wasAligned = false;
   const ALIGN_THRESHOLD = 5;
+  const ACC_GOOD = 15;
+  const ACC_OK = 30;
 
   function toRad(d) { return d * Math.PI / 180; }
   function toDeg(r) { return r * 180 / Math.PI; }
@@ -386,15 +439,56 @@
     let heading;
     if (typeof event.webkitCompassHeading === 'number') {
       heading = event.webkitCompassHeading;
+      currentAccuracy = (typeof event.webkitCompassAccuracy === 'number') ? event.webkitCompassAccuracy : null;
     } else if (event.absolute && typeof event.alpha === 'number') {
       heading = (360 - event.alpha) % 360;
+      currentAccuracy = null;
     } else if (typeof event.alpha === 'number') {
       heading = (360 - event.alpha) % 360;
+      currentAccuracy = null;
     } else {
       return;
     }
     currentHeading = heading;
+    currentBeta = (typeof event.beta === 'number') ? event.beta : null;
+    updateAccuracyUI();
     updateUI();
+  }
+
+  function updateAccuracyUI() {
+    accPill.classList.remove('good', 'ok', 'poor');
+    let tip = '';
+
+    if (currentAccuracy === null) {
+      accText.textContent = 'Compass: active';
+      accPill.classList.add('ok');
+    } else if (currentAccuracy < 0 || currentAccuracy > ACC_OK) {
+      accText.textContent = `Compass: needs calibration`;
+      accPill.classList.add('poor');
+      tip = 'Wave phone in a figure-8 to calibrate the compass.';
+    } else if (currentAccuracy > ACC_GOOD) {
+      accText.textContent = `Compass: ±${Math.round(currentAccuracy)}°`;
+      accPill.classList.add('ok');
+    } else {
+      accText.textContent = `Compass: ±${Math.round(currentAccuracy)}°`;
+      accPill.classList.add('good');
+    }
+
+    if (!tip && currentBeta !== null) {
+      const tilt = Math.abs(currentBeta);
+      const flat = tilt < 25;
+      const vertical = tilt > 60 && tilt < 120;
+      if (!flat && !vertical) {
+        tip = 'Hold phone flat or upright for best accuracy.';
+      }
+    }
+
+    if (tip) {
+      tipBanner.textContent = tip;
+      tipBanner.classList.add('show');
+    } else {
+      tipBanner.classList.remove('show');
+    }
   }
 
   function getLocation() {

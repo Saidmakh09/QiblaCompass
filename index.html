@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="theme-color" content="#0a0a0f" />
+<title>Qibla Compass</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%95%8B%3C/text%3E%3C/svg%3E" />
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --bg-soft: #14141c;
+    --text: #ececf2;
+    --muted: #8b8b9a;
+    --accent: #d4af37;
+    --accent-soft: #d4af3722;
+    --good: #4ade80;
+    --ring: #2a2a36;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+    min-height: 100vh;
+    min-height: 100dvh;
+    overflow: hidden;
+    overscroll-behavior: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .app {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    padding: max(env(safe-area-inset-top), 20px) 20px max(env(safe-area-inset-bottom), 20px);
+    height: 100vh;
+    height: 100dvh;
+  }
+  .header {
+    text-align: center;
+    width: 100%;
+  }
+  .header h1 {
+    margin: 0;
+    font-size: 22px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    color: var(--text);
+  }
+  .header .sub {
+    margin-top: 4px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .compass-wrap {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    position: relative;
+  }
+  .compass {
+    width: min(85vw, 360px);
+    aspect-ratio: 1 / 1;
+    position: relative;
+  }
+  .ring {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: radial-gradient(circle at center, var(--bg-soft) 0%, var(--bg) 75%);
+    border: 2px solid var(--ring);
+    box-shadow:
+      inset 0 0 60px rgba(212, 175, 55, 0.05),
+      0 0 80px rgba(212, 175, 55, 0.08);
+    transition: transform 0.1s linear;
+    will-change: transform;
+  }
+  .ring::before, .ring::after {
+    content: "";
+    position: absolute;
+    background: var(--muted);
+  }
+  .cardinal {
+    position: absolute;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--muted);
+    transform: translate(-50%, -50%);
+  }
+  .cardinal.n { top: 8%; left: 50%; color: var(--text); }
+  .cardinal.e { top: 50%; left: 92%; }
+  .cardinal.s { top: 92%; left: 50%; }
+  .cardinal.w { top: 50%; left: 8%; }
+  .tick {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 2px;
+    height: 8px;
+    background: var(--ring);
+    transform-origin: 50% calc(50% + (min(85vw, 360px) / 2 - 8px) * -1);
+  }
+  .arrow {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.15s cubic-bezier(0.2, 0.9, 0.3, 1);
+    will-change: transform;
+  }
+  .arrow svg {
+    width: 60%;
+    height: 60%;
+    filter: drop-shadow(0 0 12px var(--accent-soft));
+  }
+  .arrow.aligned svg {
+    filter: drop-shadow(0 0 18px rgba(74, 222, 128, 0.5));
+  }
+  .center-dot {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 12px;
+    height: 12px;
+    background: var(--accent);
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    box-shadow: 0 0 12px var(--accent);
+    pointer-events: none;
+  }
+  .center-dot.aligned {
+    background: var(--good);
+    box-shadow: 0 0 16px var(--good);
+  }
+  .info {
+    width: 100%;
+    max-width: 360px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    font-size: 13px;
+  }
+  .info-card {
+    background: var(--bg-soft);
+    border: 1px solid var(--ring);
+    border-radius: 12px;
+    padding: 10px 12px;
+  }
+  .info-card .label {
+    color: var(--muted);
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 2px;
+  }
+  .info-card .value {
+    color: var(--text);
+    font-size: 15px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .info-card.full { grid-column: 1 / -1; }
+  .status {
+    width: 100%;
+    max-width: 360px;
+    text-align: center;
+    font-size: 14px;
+    color: var(--muted);
+    min-height: 20px;
+    margin-top: 12px;
+  }
+  .status.aligned { color: var(--good); font-weight: 600; }
+  .start-btn {
+    background: var(--accent);
+    color: #1a1a22;
+    border: none;
+    border-radius: 14px;
+    padding: 16px 28px;
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+    cursor: pointer;
+    box-shadow: 0 4px 20px var(--accent-soft);
+  }
+  .start-btn:active { transform: scale(0.97); }
+  .overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(10, 10, 15, 0.95);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 30px;
+    text-align: center;
+    z-index: 10;
+  }
+  .overlay h2 {
+    font-size: 24px;
+    margin: 0 0 12px;
+    color: var(--text);
+  }
+  .overlay p {
+    font-size: 15px;
+    color: var(--muted);
+    line-height: 1.5;
+    margin: 0 0 28px;
+    max-width: 300px;
+  }
+  .overlay.hidden { display: none; }
+  .pulse-ring {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    pointer-events: none;
+    opacity: 0;
+  }
+  .pulse-ring.fire {
+    animation: pulse 0.6s ease-out;
+  }
+  @keyframes pulse {
+    0% { box-shadow: 0 0 0 0 rgba(74, 222, 128, 0.5); opacity: 1; }
+    100% { box-shadow: 0 0 0 40px rgba(74, 222, 128, 0); opacity: 0; }
+  }
+</style>
+</head>
+<body>
+
+<div class="overlay" id="startOverlay">
+  <h2>Qibla Compass</h2>
+  <p>Tap below to allow location and compass access. Hold your phone flat for best accuracy.</p>
+  <button class="start-btn" id="startBtn">Start Compass</button>
+  <p id="startError" style="color:#ff6b6b; margin-top:20px; font-size:13px; display:none;"></p>
+</div>
+
+<div class="app">
+  <div class="header">
+    <h1>Qibla</h1>
+    <div class="sub" id="locName">Locating…</div>
+  </div>
+
+  <div class="compass-wrap">
+    <div class="compass">
+      <div class="ring" id="ring">
+        <span class="cardinal n">N</span>
+        <span class="cardinal e">E</span>
+        <span class="cardinal s">S</span>
+        <span class="cardinal w">W</span>
+      </div>
+      <div class="arrow" id="arrow">
+        <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#d4af37"/>
+              <stop offset="100%" stop-color="#8a6f1e"/>
+            </linearGradient>
+          </defs>
+          <path d="M50 8 L62 50 L50 42 L38 50 Z" fill="url(#g)" stroke="#fff2" stroke-width="0.5"/>
+          <path d="M50 92 L42 60 L50 66 L58 60 Z" fill="#3a3a48"/>
+        </svg>
+      </div>
+      <div class="center-dot" id="centerDot"></div>
+      <div class="pulse-ring" id="pulseRing"></div>
+    </div>
+  </div>
+
+  <div class="status" id="status">&nbsp;</div>
+
+  <div class="info">
+    <div class="info-card">
+      <div class="label">Qibla</div>
+      <div class="value" id="qiblaBearing">— °</div>
+    </div>
+    <div class="info-card">
+      <div class="label">Heading</div>
+      <div class="value" id="heading">— °</div>
+    </div>
+    <div class="info-card full">
+      <div class="label">Your Coordinates</div>
+      <div class="value" id="coords">—</div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const KAABA_LAT = 21.4225;
+  const KAABA_LNG = 39.8262;
+
+  const ringEl = document.getElementById('ring');
+  const arrowEl = document.getElementById('arrow');
+  const headingEl = document.getElementById('heading');
+  const qiblaEl = document.getElementById('qiblaBearing');
+  const coordsEl = document.getElementById('coords');
+  const locNameEl = document.getElementById('locName');
+  const statusEl = document.getElementById('status');
+  const centerDot = document.getElementById('centerDot');
+  const pulseRing = document.getElementById('pulseRing');
+  const overlay = document.getElementById('startOverlay');
+  const startBtn = document.getElementById('startBtn');
+  const startError = document.getElementById('startError');
+
+  let userLat = null, userLng = null, qiblaBearing = null;
+  let currentHeading = 0;
+  let wasAligned = false;
+  const ALIGN_THRESHOLD = 5;
+
+  function toRad(d) { return d * Math.PI / 180; }
+  function toDeg(r) { return r * 180 / Math.PI; }
+
+  function calculateQibla(lat, lng) {
+    const φ1 = toRad(lat);
+    const φ2 = toRad(KAABA_LAT);
+    const Δλ = toRad(KAABA_LNG - lng);
+    const y = Math.sin(Δλ) * Math.cos(φ2);
+    const x = Math.cos(φ1) * Math.sin(φ2) - Math.sin(φ1) * Math.cos(φ2) * Math.cos(Δλ);
+    let bearing = toDeg(Math.atan2(y, x));
+    return (bearing + 360) % 360;
+  }
+
+  function formatCoord(v, posLabel, negLabel) {
+    const abs = Math.abs(v);
+    const deg = Math.floor(abs);
+    const min = ((abs - deg) * 60).toFixed(2);
+    return `${deg}°${min}' ${v >= 0 ? posLabel : negLabel}`;
+  }
+
+  async function reverseGeocode(lat, lng) {
+    try {
+      const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=10`);
+      const data = await res.json();
+      const a = data.address || {};
+      const city = a.city || a.town || a.village || a.county || '';
+      const country = a.country || '';
+      return [city, country].filter(Boolean).join(', ') || 'Unknown location';
+    } catch (e) {
+      return 'Location found';
+    }
+  }
+
+  function updateUI() {
+    if (qiblaBearing === null) return;
+    const rotation = qiblaBearing - currentHeading;
+    arrowEl.style.transform = `rotate(${rotation}deg)`;
+    ringEl.style.transform = `rotate(${-currentHeading}deg)`;
+
+    headingEl.textContent = `${Math.round(currentHeading)}°`;
+    qiblaEl.textContent = `${Math.round(qiblaBearing)}°`;
+
+    const diff = Math.abs(((rotation + 540) % 360) - 180);
+    const offBy = 180 - diff;
+    const aligned = offBy <= ALIGN_THRESHOLD;
+
+    if (aligned) {
+      statusEl.textContent = 'Facing Qibla';
+      statusEl.classList.add('aligned');
+      centerDot.classList.add('aligned');
+      arrowEl.classList.add('aligned');
+      if (!wasAligned) {
+        if (navigator.vibrate) navigator.vibrate(80);
+        pulseRing.classList.remove('fire');
+        void pulseRing.offsetWidth;
+        pulseRing.classList.add('fire');
+      }
+    } else {
+      const dir = ((rotation + 360) % 360 < 180) ? 'right' : 'left';
+      statusEl.textContent = `Turn ${dir} ${Math.round(offBy)}°`;
+      statusEl.classList.remove('aligned');
+      centerDot.classList.remove('aligned');
+      arrowEl.classList.remove('aligned');
+    }
+    wasAligned = aligned;
+  }
+
+  function handleOrientation(event) {
+    let heading;
+    if (typeof event.webkitCompassHeading === 'number') {
+      heading = event.webkitCompassHeading;
+    } else if (event.absolute && typeof event.alpha === 'number') {
+      heading = (360 - event.alpha) % 360;
+    } else if (typeof event.alpha === 'number') {
+      heading = (360 - event.alpha) % 360;
+    } else {
+      return;
+    }
+    currentHeading = heading;
+    updateUI();
+  }
+
+  function getLocation() {
+    return new Promise((resolve, reject) => {
+      if (!navigator.geolocation) return reject(new Error('Geolocation not supported'));
+      navigator.geolocation.getCurrentPosition(
+        (pos) => resolve(pos.coords),
+        (err) => reject(err),
+        { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 }
+      );
+    });
+  }
+
+  async function requestCompassPermission() {
+    if (typeof DeviceOrientationEvent !== 'undefined' &&
+        typeof DeviceOrientationEvent.requestPermission === 'function') {
+      const state = await DeviceOrientationEvent.requestPermission();
+      if (state !== 'granted') throw new Error('Compass permission denied');
+    }
+    if (typeof DeviceMotionEvent !== 'undefined' &&
+        typeof DeviceMotionEvent.requestPermission === 'function') {
+      try { await DeviceMotionEvent.requestPermission(); } catch (e) {}
+    }
+  }
+
+  async function start() {
+    startError.style.display = 'none';
+    startBtn.disabled = true;
+    startBtn.textContent = 'Starting…';
+    try {
+      await requestCompassPermission();
+      const coords = await getLocation();
+      userLat = coords.latitude;
+      userLng = coords.longitude;
+      qiblaBearing = calculateQibla(userLat, userLng);
+
+      coordsEl.textContent = `${formatCoord(userLat, 'N', 'S')}, ${formatCoord(userLng, 'E', 'W')}`;
+      qiblaEl.textContent = `${Math.round(qiblaBearing)}°`;
+
+      window.addEventListener('deviceorientation', handleOrientation, true);
+      if ('ondeviceorientationabsolute' in window) {
+        window.addEventListener('deviceorientationabsolute', handleOrientation, true);
+      }
+
+      overlay.classList.add('hidden');
+      locNameEl.textContent = 'Locating…';
+      reverseGeocode(userLat, userLng).then(name => locNameEl.textContent = name);
+    } catch (err) {
+      startBtn.disabled = false;
+      startBtn.textContent = 'Try Again';
+      startError.style.display = 'block';
+      startError.textContent = err.message || 'Something went wrong. Make sure location & motion access are allowed in Safari settings.';
+    }
+  }
+
+  startBtn.addEventListener('click', start);
+</script>
+</body>
+</html>

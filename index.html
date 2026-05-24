@@ -277,6 +277,34 @@
     transition: opacity 0.3s;
   }
   .tip-banner.show { opacity: 1; }
+  .hint {
+    width: 100%;
+    max-width: 360px;
+    text-align: center;
+    font-size: 12px;
+    color: var(--muted);
+    margin: -6px 0 10px;
+    line-height: 1.4;
+  }
+  .flip-btn {
+    margin-top: 14px;
+    background: transparent;
+    color: var(--muted);
+    border: 1px solid var(--ring);
+    border-radius: 999px;
+    padding: 8px 16px;
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0.3px;
+    cursor: pointer;
+    -webkit-appearance: none;
+  }
+  .flip-btn:active { background: var(--bg-soft); }
+  .flip-btn.on {
+    background: var(--accent-soft);
+    color: var(--accent);
+    border-color: var(--accent);
+  }
 </style>
 </head>
 <body>
@@ -305,15 +333,17 @@
         <span class="cardinal w">W</span>
       </div>
       <div class="arrow" id="arrow">
-        <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+        <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
           <defs>
             <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stop-color="#d4af37"/>
-              <stop offset="100%" stop-color="#8a6f1e"/>
+              <stop offset="0%" stop-color="#f5cf5b"/>
+              <stop offset="100%" stop-color="#a8841f"/>
             </linearGradient>
           </defs>
-          <path d="M50 8 L62 50 L50 42 L38 50 Z" fill="url(#g)" stroke="#fff2" stroke-width="0.5"/>
-          <path d="M50 92 L42 60 L50 66 L58 60 Z" fill="#3a3a48"/>
+          <rect x="46" y="34" width="8" height="50" rx="3" fill="url(#g)" />
+          <path d="M50 8 L66 32 L34 32 Z" fill="url(#g)" stroke="#fff3" stroke-width="0.6"/>
+          <circle cx="50" cy="20" r="9" fill="#1a1a22" stroke="#f5cf5b" stroke-width="1.5"/>
+          <text x="50" y="25" text-anchor="middle" font-size="14" fill="#f5cf5b" font-family="-apple-system, sans-serif">🕋</text>
         </svg>
       </div>
       <div class="center-dot" id="centerDot"></div>
@@ -322,6 +352,7 @@
   </div>
 
   <div class="status" id="status">&nbsp;</div>
+  <div class="hint" id="hint">Hold phone flat. Face the direction the 🕋 points.</div>
 
   <div class="info">
     <div class="info-card">
@@ -337,6 +368,7 @@
       <div class="value" id="coords">—</div>
     </div>
   </div>
+  <button class="flip-btn" id="flipBtn" title="Tap if the arrow seems to point the wrong way">⇅ Flip arrow direction</button>
 </div>
 
 <script>
@@ -358,6 +390,16 @@
   const accPill = document.getElementById('accPill');
   const accText = document.getElementById('accText');
   const tipBanner = document.getElementById('tipBanner');
+  const flipBtn = document.getElementById('flipBtn');
+
+  let flipArrow = localStorage.getItem('qibla_flip') === '1';
+  if (flipArrow) flipBtn.classList.add('on');
+  flipBtn.addEventListener('click', () => {
+    flipArrow = !flipArrow;
+    localStorage.setItem('qibla_flip', flipArrow ? '1' : '0');
+    flipBtn.classList.toggle('on', flipArrow);
+    updateUI();
+  });
 
   let userLat = null, userLng = null, qiblaBearing = null;
   let currentHeading = 0;
@@ -403,14 +445,15 @@
 
   function updateUI() {
     if (qiblaBearing === null) return;
-    const rotation = qiblaBearing - currentHeading;
+    const baseRotation = qiblaBearing - currentHeading;
+    const rotation = flipArrow ? baseRotation + 180 : baseRotation;
     arrowEl.style.transform = `rotate(${rotation}deg)`;
     ringEl.style.transform = `rotate(${-currentHeading}deg)`;
 
     headingEl.textContent = `${Math.round(currentHeading)}°`;
     qiblaEl.textContent = `${Math.round(qiblaBearing)}°`;
 
-    const diff = Math.abs(((rotation + 540) % 360) - 180);
+    const diff = Math.abs(((baseRotation + 540) % 360) - 180);
     const offBy = 180 - diff;
     const aligned = offBy <= ALIGN_THRESHOLD;
 
@@ -426,7 +469,7 @@
         pulseRing.classList.add('fire');
       }
     } else {
-      const dir = ((rotation + 360) % 360 < 180) ? 'right' : 'left';
+      const dir = ((baseRotation + 360) % 360 < 180) ? 'right' : 'left';
       statusEl.textContent = `Turn ${dir} ${Math.round(offBy)}°`;
       statusEl.classList.remove('aligned');
       centerDot.classList.remove('aligned');
